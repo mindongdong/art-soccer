@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Time Tower — Argentina 3-3 France</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #05070f;
+      }
+      #app {
+        width: 100%;
+        height: 100%;
+      }
+      #error {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        color: #ff8080;
+        font: 14px/1.6 system-ui, sans-serif;
+        display: none;
+        max-width: 80%;
+        text-align: center;
+      }
+      #ui {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        font-family: system-ui, sans-serif;
+        color: #dfe6f5;
+      }
+      .score {
+        position: absolute;
+        top: 20px;
+        left: 24px;
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        font-size: 14px;
+        text-shadow: 0 0 12px rgba(0, 0, 0, 0.9);
+      }
+      .score .digits {
+        font-size: 18px;
+        font-weight: 600;
+        color: #ffffff;
+      }
+      .score .pens {
+        font-size: 11px;
+        opacity: 0.65;
+        text-transform: none;
+      }
+      .scrub {
+        position: absolute;
+        left: 24px;
+        right: 24px;
+        bottom: 18px;
+        height: 34px;
+        pointer-events: auto;
+        cursor: pointer;
+        touch-action: none;
+      }
+      .scrub-track {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 14px;
+        height: 3px;
+        background: rgba(140, 160, 200, 0.22);
+        border-radius: 2px;
+      }
+      .scrub-fill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 100%;
+        background: rgba(200, 220, 255, 0.55);
+        border-radius: 2px;
+      }
+      .period-tick {
+        position: absolute;
+        top: -4px;
+        width: 1px;
+        height: 11px;
+        background: rgba(160, 180, 220, 0.4);
+      }
+      .goal-marker {
+        position: absolute;
+        top: -7px;
+        width: 7px;
+        height: 7px;
+        margin-left: -3.5px;
+        border-radius: 50%;
+        box-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
+      }
+      .scrub-tooltip {
+        position: absolute;
+        bottom: 34px;
+        transform: translateX(-50%);
+        background: rgba(10, 14, 26, 0.92);
+        border: 1px solid rgba(140, 160, 200, 0.3);
+        border-radius: 4px;
+        padding: 4px 8px;
+        font-size: 11px;
+        white-space: nowrap;
+        opacity: 0;
+        transition: opacity 0.15s;
+        pointer-events: none;
+      }
+      .attribution {
+        position: absolute;
+        top: 20px;
+        right: 24px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 10px;
+        color: rgba(223, 230, 245, 0.55);
+        text-decoration: none;
+        pointer-events: auto;
+      }
+      .attribution img {
+        height: 18px;
+        display: block;
+      }
+      .scrub-clock {
+        position: absolute;
+        right: 0;
+        bottom: 22px;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        opacity: 0;
+        transition: opacity 0.15s;
+      }
+      .play-btn {
+        position: absolute;
+        left: 24px;
+        bottom: 52px;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 1px solid rgba(160, 180, 220, 0.4);
+        background: rgba(12, 17, 32, 0.75);
+        color: #dfe6f5;
+        font-size: 12px;
+        line-height: 1;
+        cursor: pointer;
+        pointer-events: auto;
+        transition: background 0.15s, border-color 0.15s;
+      }
+      .play-btn:hover {
+        background: rgba(30, 40, 66, 0.9);
+        border-color: rgba(190, 205, 235, 0.7);
+      }
+      .goal-toast {
+        position: absolute;
+        left: 50%;
+        bottom: 76px;
+        transform: translateX(-50%) translateY(8px);
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        text-shadow: 0 0 18px rgba(0, 0, 0, 0.95);
+        opacity: 0;
+        transition: opacity 0.4s, transform 0.4s;
+        pointer-events: none;
+      }
+      .goal-toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+      .pens {
+        transition: opacity 0.3s;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="error"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
