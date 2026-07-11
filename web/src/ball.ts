@@ -26,7 +26,8 @@ const VERTEX_SHADER = /* glsl */ `
     vFade = 1.0 - smoothstep(uTime, uTime + uCutFade, aT);
     vBoost = aBoost;
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = uSize * (1.0 + 0.25 * aBoost) * (300.0 / -mvPosition.z);
+    gl_PointSize = min(
+      uSize * (1.0 + 0.25 * aBoost) * (300.0 / -mvPosition.z), 11.0);
     gl_Position = projectionMatrix * mvPosition;
   }
 `;

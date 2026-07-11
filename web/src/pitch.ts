@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { MatchMeta } from './loader';
 import {
+  GOAL_FRAME_COLOR,
+  GOAL_FRAME_OPACITY,
   GOAL_HEIGHT,
   PERIOD_SLICE_OPACITY,
   PITCH_LINE_COLOR,
@@ -67,19 +69,25 @@ class SegmentBuilder {
   }
 }
 
-function toLineSegments(points: number[], opacity: number): THREE.LineSegments {
+function toLineSegments(
+  points: number[],
+  opacity: number,
+  color: number = PITCH_LINE_COLOR,
+): THREE.LineSegments {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
   const material = new THREE.LineBasicMaterial({
-    color: PITCH_LINE_COLOR,
+    color,
     transparent: true,
     opacity,
   });
   return new THREE.LineSegments(geometry, material);
 }
 
-/** Full pitch markings: boxes, spots, arcs, goal frames (StatsBomb 120x80). */
-export function createPitchOutline(): THREE.LineSegments {
+/** Full pitch markings: boxes, spots, arcs, goal frames (StatsBomb 120x80).
+ * Goal frames are split out with a brighter treatment (PLAN §8) so the two
+ * "anchors of the match" read at a glance. */
+export function createPitchOutline(): THREE.Group {
   const b = new SegmentBuilder();
 
   b.rect(0, 0, PITCH_X, PITCH_Y);
@@ -100,10 +108,14 @@ export function createPitchOutline(): THREE.LineSegments {
   b.arc(PITCH_X - PENALTY_SPOT_X, PITCH_Y / 2, CENTER_CIRCLE_RADIUS,
         Math.PI - arcAngle, Math.PI + arcAngle);
 
-  b.goal(0);
-  b.goal(PITCH_X);
+  const goals = new SegmentBuilder();
+  goals.goal(0);
+  goals.goal(PITCH_X);
 
-  return toLineSegments(b.points, 0.8);
+  const group = new THREE.Group();
+  group.add(toLineSegments(b.points, 0.9));
+  group.add(toLineSegments(goals.points, GOAL_FRAME_OPACITY, GOAL_FRAME_COLOR));
+  return group;
 }
 
 /** Faint pitch-outline rings at each period boundary height. */

@@ -1,11 +1,15 @@
-import type { MatchMeta } from './loader';
+import type { GoalMeta, MatchMeta } from './loader';
 
 export interface UICallbacks {
   /** Pointer is scrubbing: cut the tower away at `seconds`. */
   onScrub(seconds: number): void;
-  /** Pointer released: restore the full sculpture. */
+  /** Pointer released: restore the full sculpture / paused playback. */
   onScrubEnd(): void;
+  /** Play/pause/replay button pressed. */
+  onPlayToggle(): void;
 }
+
+export type PlayState = 'playing' | 'paused' | 'done';
 
 function formatClock(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
@@ -13,18 +17,41 @@ function formatClock(seconds: number): string {
   return `${minutes}:${String(rest).padStart(2, '0')}`;
 }
 
-function buildScore(meta: MatchMeta): HTMLElement {
+function buildScore(meta: MatchMeta): {
+  box: HTMLElement;
+  digits: HTMLElement;
+  pens: HTMLElement | null;
+} {
   const box = document.createElement('div');
   box.className = 'score';
   const [home, away] = meta.teams;
-  const pens = meta.score.match(/\(([^)]+)\)/)?.[1] ?? '';
+  const pensText = meta.score.match(/\(([^)]+)\)/)?.[1] ?? '';
   const mainScore = meta.score.replace(/\s*\(.*\)/, '');
-  box.innerHTML =
-    `<span class="team" style="color:${home.color}">${home.name}</span>` +
-    `<span class="digits">${mainScore}</span>` +
-    `<span class="team" style="color:${away.color}">${away.name}</span>` +
-    (pens ? `<span class="pens">${pens}</span>` : '');
-  return box;
+
+  const homeEl = document.createElement('span');
+  homeEl.className = 'team';
+  homeEl.style.color = home.color;
+  homeEl.textContent = home.name;
+
+  const digits = document.createElement('span');
+  digits.className = 'digits';
+  digits.textContent = mainScore;
+
+  const awayEl = document.createElement('span');
+  awayEl.className = 'team';
+  awayEl.style.color = away.color;
+  awayEl.textContent = away.name;
+
+  box.append(homeEl, digits, awayEl);
+
+  let pens: HTMLElement | null = null;
+  if (pensText) {
+    pens = document.createElement('span');
+    pens.className = 'pens';
+    pens.textContent = pensText;
+    box.appendChild(pens);
+  }
+  return { box, digits, pens };
 }
 
 function buildScrubBar(meta: MatchMeta, callbacks: UICallbacks): HTMLElement {
@@ -99,7 +126,6 @@ function buildScrubBar(meta: MatchMeta, callbacks: UICallbacks): HTMLElement {
   const release = () => {
     if (!scrubbing) return;
     scrubbing = false;
-    fill.style.width = '100%';
     clock.style.opacity = '0';
     callbacks.onScrubEnd();
   };
@@ -109,9 +135,18 @@ function buildScrubBar(meta: MatchMeta, callbacks: UICallbacks): HTMLElement {
   return bar;
 }
 
-export interface UI {
-  /** Reflect externally-driven time (growth animation) on the bar. */
-  setProgress(seconds: number): void;
+function buildPlayButton(callbacks: UICallbacks): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.className = 'play-btn';
+  button.setAttribute('aria-label', 'play/pause');
+  button.addEventListener('click', () => callbacks.onPlayToggle());
+  return button;
+}
+
+function buildGoalToast(): HTMLElement {
+  const toast = document.createElement('div');
+  toast.className = 'goal-toast';
+  return toast;
 }
 
 function buildAttribution(): HTMLElement {
@@ -126,21 +161,61 @@ function buildAttribution(): HTMLElement {
   return box;
 }
 
+export interface UI {
+  /** Reflect externally-driven time (playback) on the bar. */
+  setProgress(seconds: number): void;
+  /** Swap the play button glyph. */
+  setPlaying(state: PlayState): void;
+  /** Live cumulative score during playback; final restores meta.score. */
+  setScore(home: number, away: number): void;
+  setFinalScore(): void;
+  /** Transient scorer overlay during a goal slow-mo. */
+  showGoalToast(goal: GoalMeta): void;
+}
+
 export function createUI(meta: MatchMeta, callbacks: UICallbacks): UI {
   const root = document.createElement('div');
   root.id = 'ui';
-  root.appendChild(buildScore(meta));
+  const score = buildScore(meta);
+  root.appendChild(score.box);
   root.appendChild(buildAttribution());
   const bar = buildScrubBar(meta, callbacks);
   root.appendChild(bar);
+  const playButton = buildPlayButton(callbacks);
+  root.appendChild(playButton);
+  const toast = buildGoalToast();
+  root.appendChild(toast);
   document.body.appendChild(root);
 
+  const finalDigits = score.digits.textContent ?? '';
   const fill = bar.querySelector<HTMLElement>('.scrub-fill');
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
   return {
     setProgress(seconds: number) {
       if (fill) {
         fill.style.width = `${(seconds / meta.duration) * 100}%`;
       }
+    },
+    setPlaying(state: PlayState) {
+      playButton.textContent =
+        state === 'playing' ? '❚❚' : state === 'done' ? '↻' : '▶';
+    },
+    setScore(home: number, away: number) {
+      score.digits.textContent = `${home}-${away}`;
+      if (score.pens) score.pens.style.opacity = '0';
+    },
+    setFinalScore() {
+      score.digits.textContent = finalDigits;
+      if (score.pens) score.pens.style.opacity = '1';
+    },
+    showGoalToast(goal: GoalMeta) {
+      const suffix = goal.period === 5 ? 'shoot-out' : goal.minute;
+      toast.textContent = `⚽ ${goal.scorer} ${suffix}`;
+      toast.style.color = meta.teams[goal.team].color;
+      toast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
     },
   };
 }

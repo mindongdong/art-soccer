@@ -5,7 +5,12 @@ import {
   GOAL_GLOW_BRIGHTNESS,
   GOAL_GLOW_DIST_SIGMA,
   GOAL_GLOW_TIME_SIGMA,
+  HOT_BRIGHTNESS,
+  HOT_SIZE_BOOST,
+  NEBULA_LIGHTNESS_SHIFT,
+  NEBULA_SATURATION_BOOST,
   PARTICLE_ALPHA,
+  PARTICLE_MAX_PX,
   PARTICLE_SIZE,
   SCRUB_DIM_FACTOR,
   TOWER_HEIGHT,
@@ -20,17 +25,27 @@ const VERTEX_SHADER = /* glsl */ `
   uniform float uSize;
   uniform float uTime;
   uniform float uCutFade;
+  uniform float uHotBand;
+  uniform float uHotStrength;
   varying vec3 vColor;
   varying float vFade;
   varying float vGlow;
+  varying float vHot;
 
   void main() {
     vColor = aColor;
     vGlow = aGlow;
     // Cutaway: particles later than uTime fade out over uCutFade seconds.
     vFade = 1.0 - smoothstep(uTime, uTime + uCutFade, aT);
+    // Writing head: particles just revealed are born hot and cool down over
+    // the hot band (match seconds, scaled from real seconds by the caller).
+    float age = uTime - aT;
+    vHot = uHotStrength * step(0.0, age) * exp(-age / max(uHotBand, 0.001));
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = uSize * (1.0 + vGlow) * (300.0 / -mvPosition.z);
+    gl_PointSize = min(
+      uSize * (1.0 + vGlow) * (1.0 + ${HOT_SIZE_BOOST.toFixed(2)} * vHot)
+        * (300.0 / -mvPosition.z),
+      ${PARTICLE_MAX_PX.toFixed(1)});
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -41,14 +56,16 @@ const FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vColor;
   varying float vFade;
   varying float vGlow;
+  varying float vHot;
 
   void main() {
     if (vFade <= 0.001) discard;
     float dist = length(gl_PointCoord - 0.5);
     if (dist > 0.5) discard;
     float falloff = smoothstep(0.5, 0.0, dist);
-    vec3 color = vColor * (1.0 + vGlow * uGlowBoost);
-    gl_FragColor = vec4(color, falloff * uAlpha * vFade);
+    vec3 base = mix(vColor, vec3(1.0, 0.93, 0.78), vHot * 0.65);
+    vec3 color = base * (1.0 + vGlow * uGlowBoost + ${HOT_BRIGHTNESS.toFixed(2)} * vHot);
+    gl_FragColor = vec4(color, falloff * uAlpha * vFade * (1.0 + 0.6 * vHot));
   }
 `;
 
@@ -95,6 +112,12 @@ export interface ParticleCloud {
   setTime(seconds: number): void;
   /** Dim the nebula (scrub mode) so floor overlays stand out. */
   setDimmed(dimmed: boolean): void;
+  /** Fractional dim (0 = full brightness, 1 = scrub dim) for camera dives. */
+  setDimAmount(amount: number): void;
+  /** Writing-head cooling: band in match seconds, strength 0..1 (0 = off). */
+  setHot(bandSeconds: number, strength: number): void;
+  /** Goal glow burst: transient extra multiplier on top of the base glow. */
+  setBurst(extra: number): void;
   dispose(): void;
 }
 
@@ -106,9 +129,19 @@ export function createParticles(
 ): ParticleCloud {
   const positions = new Float32Array(data.count * 3);
   const colors = new Float32Array(data.count * 3);
+  // Saturation recovery (PLAN §8): additive overlap washes hues toward white,
+  // so the per-particle base colors start deeper than the UI team colors.
   const teamColors = [
-    new THREE.Color(meta.teams[0].color),
-    new THREE.Color(meta.teams[1].color),
+    new THREE.Color(meta.teams[0].color).offsetHSL(
+      0,
+      NEBULA_SATURATION_BOOST,
+      NEBULA_LIGHTNESS_SHIFT,
+    ),
+    new THREE.Color(meta.teams[1].color).offsetHSL(
+      0,
+      NEBULA_SATURATION_BOOST,
+      NEBULA_LIGHTNESS_SHIFT,
+    ),
   ];
 
   for (let i = 0; i < data.count; i++) {
@@ -139,6 +172,8 @@ export function createParticles(
       uTime: { value: meta.duration },
       uCutFade: { value: CUTAWAY_FADE_SECONDS },
       uGlowBoost: { value: GOAL_GLOW_BRIGHTNESS },
+      uHotBand: { value: 0 },
+      uHotStrength: { value: 0 },
     },
     transparent: true,
     depthWrite: false,
@@ -146,15 +181,26 @@ export function createParticles(
   });
 
   const points = new THREE.Points(geometry, material);
+  const setDimAmount = (amount: number) => {
+    const clamped = Math.min(1, Math.max(0, amount));
+    material.uniforms.uAlpha.value =
+      PARTICLE_ALPHA * (1 - clamped * (1 - SCRUB_DIM_FACTOR));
+  };
   return {
     points,
     setTime(seconds: number) {
       material.uniforms.uTime.value = seconds;
     },
     setDimmed(dimmed: boolean) {
-      material.uniforms.uAlpha.value = dimmed
-        ? PARTICLE_ALPHA * SCRUB_DIM_FACTOR
-        : PARTICLE_ALPHA;
+      setDimAmount(dimmed ? 1 : 0);
+    },
+    setDimAmount,
+    setHot(bandSeconds: number, strength: number) {
+      material.uniforms.uHotBand.value = bandSeconds;
+      material.uniforms.uHotStrength.value = strength;
+    },
+    setBurst(extra: number) {
+      material.uniforms.uGlowBoost.value = GOAL_GLOW_BRIGHTNESS * (1 + extra);
     },
     dispose() {
       geometry.dispose();

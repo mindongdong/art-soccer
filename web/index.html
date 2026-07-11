@@ -141,6 +141,47 @@
         opacity: 0;
         transition: opacity 0.15s;
       }
+      .play-btn {
+        position: absolute;
+        left: 24px;
+        bottom: 52px;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 1px solid rgba(160, 180, 220, 0.4);
+        background: rgba(12, 17, 32, 0.75);
+        color: #dfe6f5;
+        font-size: 12px;
+        line-height: 1;
+        cursor: pointer;
+        pointer-events: auto;
+        transition: background 0.15s, border-color 0.15s;
+      }
+      .play-btn:hover {
+        background: rgba(30, 40, 66, 0.9);
+        border-color: rgba(190, 205, 235, 0.7);
+      }
+      .goal-toast {
+        position: absolute;
+        left: 50%;
+        bottom: 76px;
+        transform: translateX(-50%) translateY(8px);
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        text-shadow: 0 0 18px rgba(0, 0, 0, 0.95);
+        opacity: 0;
+        transition: opacity 0.4s, transform 0.4s;
+        pointer-events: none;
+      }
+      .goal-toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+      .pens {
+        transition: opacity 0.3s;
+      }
     </style>
   </head>
   <body>
