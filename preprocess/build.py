@@ -62,14 +62,40 @@ SCORER_NICKNAMES = {
     "Leandro Daniel Paredes": "Paredes",
     "Gonzalo Ariel Montiel": "Montiel",
     "Randal Kolo Muani": "Kolo Muani",
+    # Hispanic double surnames + common display names (last-token fallback
+    # picks the maternal surname, which nobody uses).
+    "Daniel Olmo Carvajal": "Olmo",
+    "Marco Asensio Willemsen": "Asensio",
+    "Ferrán Torres García": "F. Torres",
+    "Pablo Martín Páez Gavira": "Gavi",
+    "Carlos Soler Barragán": "Soler",
+    "Álvaro Borja Morata Martín": "Morata",
+    "Achraf Hakimi Mouh": "Hakimi",
+    "Vincent Paté Aboubakar": "Aboubakar",
+    "Gue-Sung Cho": "Cho Gue-sung",
 }
 
+# Curated per-team hues (dark background, additive blending). The only hard
+# requirement is contrast WITHIN each match; hues stay loosely iconic.
 TEAM_COLORS = {
     "Argentina": "#6EC5E9",
     "France": "#FF6B4A",
+    "Spain": "#FF5340",
+    "Costa Rica": "#5B8CFF",
+    "Morocco": "#3EDC81",
+    "South Korea": "#FF3D5A",
+    "Ghana": "#FFC94D",
+    "Japan": "#4D7CFE",
+    "Germany": "#E6E6EB",
+    "Cameroon": "#37D27E",
+    "Serbia": "#FF5D5D",
 }
 DEFAULT_HOME_COLOR = "#6EC5E9"
 DEFAULT_AWAY_COLOR = "#FF6B4A"
+
+# Match-identity profile (PLAN §9): per-band tempo/territory, band in seconds.
+PROFILE_BAND_SECONDS = 60.0
+PROFILE_SMOOTH_WINDOW = 3  # moving-average width, in bands (odd)
 
 
 def fetch_json(rel_path: str, cache_name: str) -> object:
@@ -332,6 +358,89 @@ def build_score_string(goals: list[dict]) -> str:
     return score
 
 
+def smooth(values: np.ndarray, window: int) -> np.ndarray:
+    """Centered moving average with edge clamping."""
+    if len(values) < 2 or window <= 1:
+        return values
+    kernel = np.ones(window) / window
+    padded = np.pad(values, window // 2, mode="edge")
+    return np.convolve(padded, kernel, mode="valid")[: len(values)]
+
+
+def build_profile(particles: np.ndarray, events: list[dict],
+                  offsets: dict[int, float],
+                  attacks_right: dict[int, int | None],
+                  home_id: int, duration: float) -> dict:
+    """Per-band match-identity profile (PLAN §9).
+
+    density: freeze-frame particle count per band, normalized to the busiest
+    band (0..1) -> drives the tower's radial tempo modulation.
+    territory: signed mean over ball events of "played in the home team's
+    attacking half" (+1 home dominant .. -1 away dominant) -> drives the
+    nebula's team-color weighting. Shoot-out bands stay 0 (one goal only).
+    """
+    bands = max(1, int(np.ceil(duration / PROFILE_BAND_SECONDS)))
+    density = np.zeros(bands)
+    terr_sum = np.zeros(bands)
+    terr_count = np.zeros(bands)
+
+    band_index = np.minimum(
+        (particles["t"] / PROFILE_BAND_SECONDS).astype(int), bands - 1)
+    np.add.at(density, band_index, 1.0)
+
+    for e in events:
+        if e["type"]["name"] not in BALL_EVENT_TYPES or "location" not in e:
+            continue
+        right_team = attacks_right.get(e["period"])
+        if right_team is None:  # shootout: territory is meaningless
+            continue
+        x = e["location"][0]
+        if event_needs_flip(e, attacks_right):
+            x = PITCH_X - x
+        t = offsets[e["period"]] + parse_timestamp(e["timestamp"])
+        band = min(int(t / PROFILE_BAND_SECONDS), bands - 1)
+        # Home attacks toward x=120 when it is the right_team of this period.
+        in_home_attacking_half = (x > PITCH_X / 2) == (right_team == home_id)
+        terr_sum[band] += 1.0 if in_home_attacking_half else -1.0
+        terr_count[band] += 1.0
+
+    territory = np.divide(terr_sum, terr_count,
+                          out=np.zeros(bands), where=terr_count > 0)
+    density = smooth(density, PROFILE_SMOOTH_WINDOW)
+    territory = smooth(territory, PROFILE_SMOOTH_WINDOW)
+    peak = density.max()
+    if peak > 0:
+        density = density / peak
+
+    return {
+        "band_seconds": PROFILE_BAND_SECONDS,
+        "density": [round(float(v), 4) for v in density],
+        "territory": [round(float(v), 4) for v in territory],
+    }
+
+
+def update_index(out_root: Path) -> None:
+    """Rebuild matches.json from every <match_id>/meta.json under out_root."""
+    entries = []
+    for meta_path in sorted(out_root.glob("*/meta.json")):
+        with open(meta_path, encoding="utf-8") as f:
+            meta = json.load(f)
+        entries.append({
+            "match_id": meta["match_id"],
+            "teams": meta["teams"],
+            "score": meta["score"],
+            "stage": meta.get("stage", ""),
+            "date": meta.get("date", ""),
+            "duration": meta["duration"],
+            "goal_count": len([g for g in meta["goals"] if g["period"] < 5]),
+        })
+    entries.sort(key=lambda e: (e["date"], e["match_id"]))
+    index_path = out_root / "matches.json"
+    index_path.write_text(json.dumps(entries, ensure_ascii=False, indent=2),
+                          encoding="utf-8")
+    print(f"wrote {index_path} ({len(entries)} matches)")
+
+
 def write_binary(path: Path, records: np.ndarray) -> None:
     with open(path, "wb") as f:
         f.write(struct.pack("<I", VERSION))
@@ -380,6 +489,9 @@ def main() -> None:
                                    home_id, away_id, attacks_right)
     ball = build_ball(events, offsets, attacks_right)
     goals = build_goals(events, offsets, home_id)
+    duration = periods_meta[-1]["t1"]
+    profile = build_profile(particles_hq, events, offsets, attacks_right,
+                            home_id, duration)
 
     meta = {
         "match_id": args.match_id,
@@ -390,13 +502,17 @@ def main() -> None:
              "color": TEAM_COLORS.get(away_name, DEFAULT_AWAY_COLOR)},
         ],
         "score": build_score_string(goals),
-        "duration": periods_meta[-1]["t1"],
+        "stage": match["competition_stage"]["name"],
+        "date": match["match_date"],
+        "duration": duration,
         "periods": periods_meta,
         "goals": goals,
+        "profile": profile,
         "particle_count": {"hq": len(particles_hq), "lq": len(particles_lq)},
     }
 
-    out_dir = args.out.resolve()
+    out_root = args.out.resolve()
+    out_dir = out_root / str(args.match_id)
     out_dir.mkdir(parents=True, exist_ok=True)
     write_binary(out_dir / "particles.bin", particles_hq)
     write_binary(out_dir / "particles_lq.bin", particles_lq)
@@ -407,6 +523,7 @@ def main() -> None:
     print(f"wrote {meta_path}")
     print(f"score: {meta['score']}, duration: {meta['duration']:.0f}s, "
           f"goals: {len(goals)}")
+    update_index(out_root)
 
 
 if __name__ == "__main__":

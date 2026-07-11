@@ -1,0 +1,122 @@
+[
+  {
+    "match_id": 3857284,
+    "teams": [
+      {
+        "id": 0,
+        "name": "Germany",
+        "color": "#E6E6EB"
+      },
+      {
+        "id": 1,
+        "name": "Japan",
+        "color": "#4D7CFE"
+      }
+    ],
+    "score": "1-2",
+    "stage": "Group Stage",
+    "date": "2022-11-23",
+    "duration": 6250.876,
+    "goal_count": 3
+  },
+  {
+    "match_id": 3857291,
+    "teams": [
+      {
+        "id": 0,
+        "name": "Spain",
+        "color": "#FF5340"
+      },
+      {
+        "id": 1,
+        "name": "Costa Rica",
+        "color": "#5B8CFF"
+      }
+    ],
+    "score": "7-0",
+    "stage": "Group Stage",
+    "date": "2022-11-23",
+    "duration": 6190.026,
+    "goal_count": 7
+  },
+  {
+    "match_id": 3857259,
+    "teams": [
+      {
+        "id": 0,
+        "name": "Cameroon",
+        "color": "#37D27E"
+      },
+      {
+        "id": 1,
+        "name": "Serbia",
+        "color": "#FF5D5D"
+      }
+    ],
+    "score": "3-3",
+    "stage": "Group Stage",
+    "date": "2022-11-28",
+    "duration": 6217.775,
+    "goal_count": 6
+  },
+  {
+    "match_id": 3857299,
+    "teams": [
+      {
+        "id": 0,
+        "name": "South Korea",
+        "color": "#FF3D5A"
+      },
+      {
+        "id": 1,
+        "name": "Ghana",
+        "color": "#FFC94D"
+      }
+    ],
+    "score": "2-3",
+    "stage": "Group Stage",
+    "date": "2022-11-28",
+    "duration": 6359.56,
+    "goal_count": 5
+  },
+  {
+    "match_id": 3869220,
+    "teams": [
+      {
+        "id": 0,
+        "name": "Morocco",
+        "color": "#3EDC81"
+      },
+      {
+        "id": 1,
+        "name": "Spain",
+        "color": "#FF5340"
+      }
+    ],
+    "score": "0-0 (pens 3-0)",
+    "stage": "Round of 16",
+    "date": "2022-12-06",
+    "duration": 8196.267,
+    "goal_count": 0
+  },
+  {
+    "match_id": 3869685,
+    "teams": [
+      {
+        "id": 0,
+        "name": "Argentina",
+        "color": "#6EC5E9"
+      },
+      {
+        "id": 1,
+        "name": "France",
+        "color": "#FF6B4A"
+      }
+    ],
+    "score": "3-3 (pens 4-2)",
+    "stage": "Final",
+    "date": "2022-12-18",
+    "duration": 8843.476,
+    "goal_count": 6
+  }
+]

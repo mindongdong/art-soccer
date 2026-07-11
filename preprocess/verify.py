@@ -108,12 +108,24 @@ def check_keepers(particles: np.ndarray, meta: dict, out_dir: Path) -> bool:
 
 
 def check_goals(meta: dict) -> bool:
-    """(b) Goal minute labels must match the real match record."""
+    """(b) Goals must match the real match record.
+
+    The final (3869685) checks exact minute labels against the known record;
+    other matches check regulation goal count against meta's score string
+    (itself derived from events, so this catches split/duplication bugs).
+    """
     minutes = [g["minute"] for g in meta["goals"] if g["period"] <= 4]
-    ok = minutes == EXPECTED_GOAL_MINUTES
     print("\n(b) goal times vs match record:")
-    print(f"  expected: {EXPECTED_GOAL_MINUTES}")
-    print(f"  actual:   {minutes}  {'OK' if ok else 'FAIL'}")
+    if meta.get("match_id") == 3869685:
+        ok = minutes == EXPECTED_GOAL_MINUTES
+        print(f"  expected: {EXPECTED_GOAL_MINUTES}")
+        print(f"  actual:   {minutes}  {'OK' if ok else 'FAIL'}")
+    else:
+        home, away = meta["score"].split(" ")[0].split("-")
+        expected_count = int(home) + int(away)
+        ok = len(minutes) == expected_count
+        print(f"  regulation goals: {len(minutes)} "
+              f"(score says {expected_count})  {'OK' if ok else 'FAIL'}")
     for g in meta["goals"]:
         print(f"  t={g['t']:8.1f}s period={g['period']} {g['minute']:>4} "
               f"{g['scorer']:<12} ({meta['teams'][g['team']]['name']})")
