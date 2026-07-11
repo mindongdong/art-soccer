@@ -8,7 +8,6 @@ import {
   BALL_SAMPLES_PER_UNIT,
   BALL_SIZE,
   CUTAWAY_FADE_SECONDS,
-  TOWER_HEIGHT,
 } from './constants';
 
 const BALL_TYPE_GOAL = 4;
@@ -62,7 +61,7 @@ function controlPointsByPeriod(ball: BallData, meta: MatchMeta): ControlPoint[][
     groups[index].push({
       position: new THREE.Vector3(
         ball.x[i] - 60,
-        (ball.t[i] / meta.duration) * TOWER_HEIGHT,
+        (ball.t[i] / meta.duration) * meta.towerHeight,
         ball.y[i] - 40,
       ),
       t: ball.t[i],

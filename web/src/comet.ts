@@ -89,7 +89,7 @@ export function createComet(ball: BallData, meta: MatchMeta): Comet {
     update(matchSeconds: number, realElapsed: number) {
       const pos = ballPositionAt(ball, matchSeconds, MOMENT_WINDOW_SECONDS);
       if (pos) {
-        toWorld(pos[0], pos[1], matchSeconds, meta.duration, world);
+        toWorld(pos[0], pos[1], matchSeconds, meta, world);
         trail.push({ x: world.x, y: world.y, z: world.z, realTime: realElapsed });
       }
       trail = trail.filter(

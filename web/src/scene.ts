@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import type { MatchMeta } from './loader';
 import {
   BACKGROUND_COLOR,
   CAMERA_FAR,
   CAMERA_FOV,
   CAMERA_NEAR,
-  CAMERA_POSITION,
-  CAMERA_TARGET,
+  CAMERA_POSITION_XZ,
+  CAMERA_POSITION_Y_FRACTION,
+  CAMERA_TARGET_Y_FRACTION,
   MAX_PIXEL_RATIO,
-  TOWER_HEIGHT,
 } from './constants';
 
 export interface SceneContext {
@@ -21,6 +22,7 @@ export interface SceneContext {
 /** Renderer + camera + controls + resize wiring. No scene content here. */
 export function createScene(
   container: HTMLElement,
+  towerHeight: number,
   pixelRatio: number = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO),
 ): SceneContext {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -37,10 +39,14 @@ export function createScene(
     CAMERA_NEAR,
     CAMERA_FAR,
   );
-  camera.position.set(...CAMERA_POSITION);
+  camera.position.set(
+    CAMERA_POSITION_XZ,
+    towerHeight * CAMERA_POSITION_Y_FRACTION,
+    CAMERA_POSITION_XZ,
+  );
 
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(...CAMERA_TARGET);
+  controls.target.set(0, towerHeight * CAMERA_TARGET_Y_FRACTION, 0);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.minDistance = 30;
@@ -61,9 +67,9 @@ export function toWorld(
   x: number,
   y: number,
   t: number,
-  duration: number,
+  meta: MatchMeta,
   out: THREE.Vector3,
 ): THREE.Vector3 {
-  out.set(x - 60, (t / duration) * TOWER_HEIGHT, y - 40);
+  out.set(x - 60, (t / meta.duration) * meta.towerHeight, y - 40);
   return out;
 }

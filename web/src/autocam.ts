@@ -13,7 +13,6 @@ import {
   DIVE_BACK,
   DIVE_HEIGHT,
   MOMENT_WINDOW_SECONDS,
-  TOWER_HEIGHT,
 } from './constants';
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -54,7 +53,7 @@ export function createAutoCam(
   const diveTarget = new THREE.Vector3();
 
   const computeDesired = (matchSeconds: number, realElapsed: number) => {
-    const playheadY = (matchSeconds / meta.duration) * TOWER_HEIGHT;
+    const playheadY = (matchSeconds / meta.duration) * meta.towerHeight;
     const angle = baseAngle + (Math.PI * 2 * realElapsed) / AUTOCAM_ORBIT_PERIOD;
 
     towerTarget.set(0, Math.max(playheadY * 0.9, AUTOCAM_MIN_TARGET_Y), 0);

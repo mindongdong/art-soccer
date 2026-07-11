@@ -8,7 +8,6 @@ import {
   PITCH_LINE_COLOR,
   PITCH_X,
   PITCH_Y,
-  TOWER_HEIGHT,
 } from './constants';
 
 const HALF_X = PITCH_X / 2;
@@ -122,7 +121,7 @@ export function createPitchOutline(): THREE.Group {
 export function createPeriodSlices(meta: MatchMeta): THREE.LineSegments {
   const b = new SegmentBuilder();
   for (const period of meta.periods.slice(1)) {
-    const h = (period.t0 / meta.duration) * TOWER_HEIGHT;
+    const h = (period.t0 / meta.duration) * meta.towerHeight;
     b.line(0, 0, PITCH_X, 0, h, h);
     b.line(PITCH_X, 0, PITCH_X, PITCH_Y, h, h);
     b.line(PITCH_X, PITCH_Y, 0, PITCH_Y, h, h);

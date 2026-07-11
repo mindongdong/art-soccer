@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Time Tower — Argentina 3-3 France</title>
+    <title>Time Tower — World Cup 2022</title>
     <style>
       html,
       body {
@@ -36,9 +36,23 @@
         font-family: system-ui, sans-serif;
         color: #dfe6f5;
       }
-      .score {
+      .back-link {
         position: absolute;
         top: 20px;
+        left: 24px;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: rgba(223, 230, 245, 0.6);
+        text-decoration: none;
+        pointer-events: auto;
+      }
+      .back-link:hover {
+        color: rgba(223, 230, 245, 0.95);
+      }
+      .score {
+        position: absolute;
+        top: 44px;
         left: 24px;
         display: flex;
         align-items: baseline;
@@ -181,6 +195,91 @@
       }
       .pens {
         transition: opacity 0.3s;
+      }
+      /* ---- Gallery landing (PLAN §9) ---- */
+      #gallery {
+        position: absolute;
+        inset: 0;
+        overflow-y: auto;
+        font-family: system-ui, sans-serif;
+        color: #dfe6f5;
+        padding: 40px 28px 60px;
+        box-sizing: border-box;
+      }
+      .gallery-head h1 {
+        margin: 0;
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .gallery-head p {
+        margin: 6px 0 26px;
+        font-size: 13px;
+        color: rgba(223, 230, 245, 0.55);
+      }
+      .gallery-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 22px;
+        max-width: 1180px;
+      }
+      .gallery-card {
+        display: block;
+        text-decoration: none;
+        color: inherit;
+        border: 1px solid rgba(140, 160, 200, 0.18);
+        border-radius: 8px;
+        overflow: hidden;
+        background: rgba(12, 17, 32, 0.55);
+        transition: border-color 0.15s, transform 0.15s;
+      }
+      .gallery-card:hover {
+        border-color: rgba(190, 205, 235, 0.55);
+        transform: translateY(-2px);
+      }
+      .card-thumb {
+        aspect-ratio: 2 / 3;
+        background: #05070f;
+      }
+      .card-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .card-label {
+        padding: 10px 12px 12px;
+      }
+      .card-teams {
+        display: flex;
+        align-items: baseline;
+        gap: 7px;
+        font-size: 12.5px;
+        letter-spacing: 0.04em;
+        flex-wrap: wrap;
+      }
+      .card-score {
+        font-weight: 600;
+        color: #ffffff;
+      }
+      .card-stage {
+        margin-top: 4px;
+        font-size: 10.5px;
+        color: rgba(223, 230, 245, 0.45);
+      }
+      .gallery-foot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 34px;
+        font-size: 10px;
+        color: rgba(223, 230, 245, 0.55);
+        text-decoration: none;
+      }
+      .gallery-foot img {
+        height: 18px;
+        display: block;
       }
     </style>
   </head>
