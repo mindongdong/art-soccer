@@ -6,6 +6,11 @@ import {
   BURST_STRENGTH,
   BURST_TIME_SIGMA,
   GOAL_HEIGHT,
+  HALO_ALPHA,
+  HALO_FADE_SECONDS,
+  HALO_POINTS,
+  HALO_RADIUS,
+  HALO_SIZE,
   RAY_FLOW_SPEED,
   RAY_PARTICLES,
   RAY_SIZE,
@@ -14,7 +19,6 @@ import {
   RING_MAX_RADIUS,
   RING_POINTS,
   RING_SIZE,
-  TOWER_HEIGHT,
 } from './constants';
 
 const BALL_TYPE_GOAL = 4;
@@ -90,6 +94,91 @@ const RING_FRAGMENT = /* glsl */ `
     gl_FragColor = vec4(vec3(1.0, 0.95, 0.8), falloff * vAlpha);
   }
 `;
+
+const HALO_VERTEX = /* glsl */ `
+  attribute float aAngle;
+  attribute float aGoalT;
+  attribute float aHeight;
+  attribute vec3 aColor;
+  uniform float uMatch;
+  uniform float uSize;
+  varying float vAlpha;
+  varying vec3 vColor;
+
+  void main() {
+    vColor = aColor;
+    // The ring is engraved once its goal has happened (cutaway-consistent).
+    vAlpha = smoothstep(aGoalT, aGoalT + ${HALO_FADE_SECONDS.toFixed(1)}, uMatch);
+    vec3 pos = vec3(
+      cos(aAngle) * ${HALO_RADIUS.toFixed(1)},
+      aHeight,
+      sin(aAngle) * ${HALO_RADIUS.toFixed(1)});
+    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+    gl_PointSize = uSize * (300.0 / -mvPosition.z);
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`;
+
+const HALO_FRAGMENT = /* glsl */ `
+  varying float vAlpha;
+  varying vec3 vColor;
+
+  void main() {
+    if (vAlpha < 0.01) discard;
+    float dist = length(gl_PointCoord - 0.5);
+    if (dist > 0.5) discard;
+    float falloff = smoothstep(0.5, 0.0, dist);
+    gl_FragColor = vec4(vColor * 1.4, falloff * vAlpha * ${HALO_ALPHA.toFixed(2)});
+  }
+`;
+
+/** Permanent "tree ring" per goal (PLAN §9): a scoring-team-colored particle
+ * ring engraved at the goal's height, part of the finished sculpture. */
+function createHalos(meta: MatchMeta): THREE.Points {
+  const count = meta.goals.length * HALO_POINTS;
+  const positions = new Float32Array(count * 3);
+  const angles = new Float32Array(count);
+  const goalTs = new Float32Array(count);
+  const heights = new Float32Array(count);
+  const colors = new Float32Array(count * 3);
+
+  meta.goals.forEach((goal, g) => {
+    const height = (goal.t / meta.duration) * meta.towerHeight;
+    const color = new THREE.Color(meta.teams[goal.team].color);
+    for (let k = 0; k < HALO_POINTS; k++) {
+      const i = g * HALO_POINTS + k;
+      angles[i] = (k / HALO_POINTS) * Math.PI * 2;
+      goalTs[i] = goal.t;
+      heights[i] = height;
+      positions[i * 3 + 1] = height;
+      colors[i * 3] = color.r;
+      colors[i * 3 + 1] = color.g;
+      colors[i * 3 + 2] = color.b;
+    }
+  });
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('aAngle', new THREE.BufferAttribute(angles, 1));
+  geometry.setAttribute('aGoalT', new THREE.BufferAttribute(goalTs, 1));
+  geometry.setAttribute('aHeight', new THREE.BufferAttribute(heights, 1));
+  geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+
+  const material = new THREE.ShaderMaterial({
+    vertexShader: HALO_VERTEX,
+    fragmentShader: HALO_FRAGMENT,
+    uniforms: {
+      uMatch: { value: EFFECTS_OFF },
+      uSize: { value: HALO_SIZE },
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  return points;
+}
 
 interface ShotInfo {
   x: number;
@@ -177,7 +266,7 @@ function createRings(meta: MatchMeta, playback: Playback): THREE.Points {
   const heights = new Float32Array(count);
 
   meta.goals.forEach((goal, g) => {
-    const height = (goal.t / meta.duration) * TOWER_HEIGHT;
+    const height = (goal.t / meta.duration) * meta.towerHeight;
     const real = playback.realAt(goal.t);
     for (let k = 0; k < RING_POINTS; k++) {
       const i = g * RING_POINTS + k;
@@ -216,9 +305,11 @@ export interface GoalEffects {
   setMatchTime(seconds: number): void;
   /** Real playback time drives ring pulses; EFFECTS_OFF hides them. */
   setRealTime(seconds: number): void;
+  /** Cutaway time drives the permanent goal halos (tree rings, PLAN §9). */
+  setHaloTime(seconds: number): void;
 }
 
-/** Shot rays + goal ring pulses (PLAN §8 goal package). */
+/** Shot rays + goal ring pulses (PLAN §8) + permanent halos (PLAN §9). */
 export function createGoalEffects(
   ball: BallData,
   meta: MatchMeta,
@@ -226,12 +317,15 @@ export function createGoalEffects(
 ): GoalEffects {
   const rays = createRays(goalShots(ball, meta));
   const rings = createRings(meta, playback);
+  const halos = createHalos(meta);
   const group = new THREE.Group();
   group.add(rays);
   group.add(rings);
+  group.add(halos);
 
   const rayMaterial = rays.material as THREE.ShaderMaterial;
   const ringMaterial = rings.material as THREE.ShaderMaterial;
+  const haloMaterial = halos.material as THREE.ShaderMaterial;
 
   return {
     group,
@@ -241,6 +335,9 @@ export function createGoalEffects(
     setRealTime(seconds: number) {
       ringMaterial.uniforms.uReal.value = seconds;
       rayMaterial.uniforms.uFlow.value = seconds === EFFECTS_OFF ? 0 : seconds;
+    },
+    setHaloTime(seconds: number) {
+      haloMaterial.uniforms.uMatch.value = seconds;
     },
   };
 }

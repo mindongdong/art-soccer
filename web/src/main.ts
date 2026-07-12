@@ -1,9 +1,16 @@
 import { createBallStream } from './ball';
 import { createAutoCam } from './autocam';
 import { createComet } from './comet';
-import { HOT_REAL_SECONDS, PLAYBACK_DIVE_DIM } from './constants';
+import {
+  HOT_REAL_SECONDS,
+  PLAYBACK_DIVE_DIM,
+  SHOT_CAMERA_XZ,
+  SHOT_CAMERA_Y,
+  SHOT_TARGET_Y,
+} from './constants';
 import { EFFECTS_OFF, burstAt, createGoalEffects } from './effects';
-import { loadBall, loadMeta, loadParticles } from './loader';
+import { renderGallery } from './gallery';
+import { loadBall, loadMatches, loadMeta, loadParticles } from './loader';
 import type { GoalMeta, MatchMeta, ParticleData } from './loader';
 import { createHeatmap } from './heatmap';
 import { createMomentView } from './moment';
@@ -30,8 +37,8 @@ function showError(message: string): void {
   }
 }
 
-function particleUrl(useLq: boolean): string {
-  return useLq ? 'data/particles_lq.bin' : 'data/particles.bin';
+function particleUrl(dataDir: string, useLq: boolean): string {
+  return dataDir + (useLq ? 'particles_lq.bin' : 'particles.bin');
 }
 
 function checkCount(data: ParticleData, meta: MatchMeta, useLq: boolean): void {
@@ -69,21 +76,38 @@ async function init(): Promise<void> {
     throw new Error('missing #app container');
   }
 
+  const params = new URLSearchParams(window.location.search);
+  const matches = await loadMatches('data/matches.json');
+
+  // Routing (PLAN §9): no ?m -> the gallery landing (pure DOM, no WebGL).
+  const matchParam = params.get('m');
+  if (matchParam === null) {
+    renderGallery(matches);
+    return;
+  }
+  const entry = matches.find((e) => String(e.match_id) === matchParam);
+  if (!entry) {
+    throw new Error(`unknown match id: ${matchParam}`);
+  }
+  const dataDir = `data/${entry.match_id}/`;
+
   const quality = detectInitialQuality();
   // Debug hook: ?q=lq|hq forces a quality tier.
-  const params = new URLSearchParams(window.location.search);
   const qualityParam = params.get('q');
   if (qualityParam === 'lq') quality.useLq = true;
   if (qualityParam === 'hq') quality.useLq = false;
   const [meta, particleData, ballData] = await Promise.all([
-    loadMeta('data/meta.json'),
-    loadParticles(particleUrl(quality.useLq)),
-    loadBall('data/ball.bin'),
+    loadMeta(dataDir + 'meta.json'),
+    loadParticles(particleUrl(dataDir, quality.useLq)),
+    loadBall(dataDir + 'ball.bin'),
   ]);
   checkCount(particleData, meta, quality.useLq);
+  document.title =
+    `Time Tower — ${meta.teams[0].name} ${meta.score} ${meta.teams[1].name}`;
 
   const { renderer, scene, camera, controls } = createScene(
     container,
+    meta.towerHeight,
     quality.pixelRatio,
   );
   scene.add(createPitchOutline());
@@ -121,6 +145,7 @@ async function init(): Promise<void> {
     cloudState.time = seconds;
     cloud.setTime(seconds);
     spine.setTime(seconds);
+    effects.setHaloTime(seconds);
   };
   const setDim = (amount: number) => {
     cloudState.dim = amount;
@@ -240,9 +265,16 @@ async function init(): Promise<void> {
 
   // Debug hooks: ?t=<match s> = held scrub on the finished sculpture;
   // ?pt=<real s> = playback paused mid-flight (auto camera pose included).
+  // ?shot=1 = thumbnail mode: finished sculpture, fixed pose, no UI (PLAN §9).
   const timeParam = params.get('t');
   const playbackParam = params.get('pt');
-  if (timeParam !== null && Number.isFinite(Number(timeParam))) {
+  if (params.get('shot') !== null) {
+    restoreFull();
+    camera.position.set(SHOT_CAMERA_XZ, SHOT_CAMERA_Y, SHOT_CAMERA_XZ);
+    controls.target.set(0, SHOT_TARGET_Y, 0);
+    controls.update();
+    ui.hide();
+  } else if (timeParam !== null && Number.isFinite(Number(timeParam))) {
     restoreFull();
     const seconds = Number(timeParam);
     scrubFromFull = true;
@@ -291,7 +323,7 @@ async function init(): Promise<void> {
     const lower = demotedQuality();
     renderer.setPixelRatio(lower.pixelRatio);
     try {
-      const lqData = await loadParticles(particleUrl(true));
+      const lqData = await loadParticles(particleUrl(dataDir, true));
       checkCount(lqData, meta, true);
       const lqCloud = createParticles(lqData, ballData, meta);
       scene.remove(cloud.points);

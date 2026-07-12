@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BallData, MatchMeta, ParticleData } from './loader';
+import { densityAt, territoryAt } from './profile';
 import {
   CUTAWAY_FADE_SECONDS,
   GOAL_GLOW_BRIGHTNESS,
@@ -13,7 +14,8 @@ import {
   PARTICLE_MAX_PX,
   PARTICLE_SIZE,
   SCRUB_DIM_FACTOR,
-  TOWER_HEIGHT,
+  TEMPO_RADIAL_AMP,
+  TERRITORY_TINT,
 } from './constants';
 
 const BALL_TYPE_GOAL = 4;
@@ -145,13 +147,22 @@ export function createParticles(
   ];
 
   for (let i = 0; i < data.count; i++) {
-    positions[i * 3] = data.x[i] - 60;
-    positions[i * 3 + 1] = (data.t[i] / meta.duration) * TOWER_HEIGHT;
-    positions[i * 3 + 2] = data.y[i] - 40;
+    const t = data.t[i];
+    // Tempo -> silhouette (PLAN §9): busy bands spread radially, quiet bands
+    // contract. Tower coords only; floor overlays keep the honest positions.
+    const radial = 1 + TEMPO_RADIAL_AMP * (densityAt(meta, t) * 2 - 1);
+    positions[i * 3] = (data.x[i] - 60) * radial;
+    positions[i * 3 + 1] = (t / meta.duration) * meta.towerHeight;
+    positions[i * 3 + 2] = (data.y[i] - 40) * radial;
+    // Territory -> color (PLAN §9): the band's dominant team brightens, the
+    // other dims, so one-sided stretches soak in a single hue.
+    const dominance = territoryAt(meta, t);
+    const weight =
+      1 + TERRITORY_TINT * (data.team[i] === 0 ? dominance : -dominance);
     const color = teamColors[data.team[i]];
-    colors[i * 3] = color.r;
-    colors[i * 3 + 1] = color.g;
-    colors[i * 3 + 2] = color.b;
+    colors[i * 3] = color.r * weight;
+    colors[i * 3 + 1] = color.g * weight;
+    colors[i * 3 + 2] = color.b * weight;
   }
 
   const geometry = new THREE.BufferGeometry();

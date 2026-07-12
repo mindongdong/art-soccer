@@ -162,6 +162,8 @@ function buildAttribution(): HTMLElement {
 }
 
 export interface UI {
+  /** Remove the overlay entirely (thumbnail shot mode). */
+  hide(): void;
   /** Reflect externally-driven time (playback) on the bar. */
   setProgress(seconds: number): void;
   /** Swap the play button glyph. */
@@ -176,6 +178,11 @@ export interface UI {
 export function createUI(meta: MatchMeta, callbacks: UICallbacks): UI {
   const root = document.createElement('div');
   root.id = 'ui';
+  const back = document.createElement('a');
+  back.className = 'back-link';
+  back.href = './';
+  back.textContent = '◂ gallery';
+  root.appendChild(back);
   const score = buildScore(meta);
   root.appendChild(score.box);
   root.appendChild(buildAttribution());
@@ -192,6 +199,9 @@ export function createUI(meta: MatchMeta, callbacks: UICallbacks): UI {
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   return {
+    hide() {
+      root.style.display = 'none';
+    },
     setProgress(seconds: number) {
       if (fill) {
         fill.style.width = `${(seconds / meta.duration) * 100}%`;

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "thumbnails": "bash scripts/thumbnails.sh"
   },
   "dependencies": {
     "three": "^0.185.1"

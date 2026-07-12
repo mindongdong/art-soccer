@@ -3,8 +3,32 @@
 export const PITCH_X = 120;
 export const PITCH_Y = 80;
 
-/** Tower height in world units (PLAN: ~2-3x pitch width of 80). */
-export const TOWER_HEIGHT = 200;
+/** Tower height scales with match length (PLAN §9): a 90' match maps to
+ * TOWER_HEIGHT_90, extra time / shoot-outs rise above it, clamped to keep
+ * §2's "2-3x pitch width" envelope. Actual height lives in meta.towerHeight. */
+export const TOWER_HEIGHT_90 = 160;
+export const REFERENCE_MATCH_SECONDS = 5400;
+export const TOWER_HEIGHT_MIN = 140;
+export const TOWER_HEIGHT_MAX = 250;
+
+/** Tempo -> silhouette (PLAN §9): radial modulation of tower particles by
+ * the per-band density profile, +-amp around the tower axis. Floor overlays
+ * (moment view, heatmap) stay undistorted. */
+export const TEMPO_RADIAL_AMP = 0.18;
+
+/** Territory -> color (PLAN §9): per-band dominant-team color weighting.
+ * A particle of the dominant team brightens by up to this factor, the other
+ * team dims by the same amount. */
+export const TERRITORY_TINT = 0.35;
+
+/** Permanent goal halos ("tree rings", PLAN §9): a scoring-team-colored
+ * particle ring at each goal's height, always part of the finished sculpture. */
+export const HALO_RADIUS = 70;
+export const HALO_POINTS = 128;
+export const HALO_SIZE = 2.4;
+export const HALO_ALPHA = 0.5;
+/** Match seconds over which a halo fades in after its goal. */
+export const HALO_FADE_SECONDS = 8;
 
 /** Base particle point size (world-scaled by perspective in the shader). */
 export const PARTICLE_SIZE = 1.7;
@@ -41,6 +65,10 @@ export const PLAYBACK_TARGET_SECONDS = 120;
 export const PLAYBACK_SLOWMO_SPEED = 3.5;
 /** Gaussian half-width of a slow-mo well, in match seconds. */
 export const PLAYBACK_SLOWMO_SIGMA = 6;
+/** Shallow wells at big chances (PLAN §9): non-goal shots above this xG get
+ * a gentler deceleration so goalless matches still breathe. */
+export const XG_WELL_THRESHOLD = 0.25;
+export const PLAYBACK_CHANCE_SPEED = 18;
 /** Integration step for the time-warp lookup table, in match seconds. */
 export const PLAYBACK_TABLE_STEP = 0.5;
 
@@ -137,9 +165,17 @@ export const CAMERA_FOV = 55;
 export const CAMERA_NEAR = 0.1;
 export const CAMERA_FAR = 2000;
 
-/** Initial camera placement: outside the tower, looking at its midriff. */
-export const CAMERA_POSITION: [number, number, number] = [150, 170, 150];
-export const CAMERA_TARGET: [number, number, number] = [0, TOWER_HEIGHT * 0.45, 0];
+/** Initial camera placement, as factors of the match's tower height:
+ * outside the tower, looking at its midriff. */
+export const CAMERA_POSITION_XZ = 150;
+export const CAMERA_POSITION_Y_FRACTION = 0.85;
+export const CAMERA_TARGET_Y_FRACTION = 0.45;
+
+/** Thumbnail shot mode (?shot=1): one fixed pose for every match, framed for
+ * the tallest possible tower, so gallery thumbnails compare height honestly. */
+export const SHOT_CAMERA_XZ = 235;
+export const SHOT_CAMERA_Y = TOWER_HEIGHT_MAX * 0.62;
+export const SHOT_TARGET_Y = TOWER_HEIGHT_MAX * 0.46;
 
 export const MAX_PIXEL_RATIO = 2;
 export const MOBILE_MAX_PIXEL_RATIO = 1.5;

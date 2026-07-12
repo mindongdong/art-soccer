@@ -1,5 +1,12 @@
 /** Binary/JSON data loading. Formats are specified in PLAN.md §4. */
 
+import {
+  REFERENCE_MATCH_SECONDS,
+  TOWER_HEIGHT_90,
+  TOWER_HEIGHT_MAX,
+  TOWER_HEIGHT_MIN,
+} from './constants';
+
 const FORMAT_VERSION = 1;
 const PARTICLE_STRIDE = 16;
 const BALL_STRIDE = 20;
@@ -24,14 +31,45 @@ export interface GoalMeta {
   period: number;
 }
 
+/** Per-band match-identity profile (PLAN §9), produced by preprocess. */
+export interface MatchProfile {
+  band_seconds: number;
+  /** Freeze-frame density per band, 0..1 (1 = busiest band). */
+  density: number[];
+  /** Territory dominance per band, -1 (away) .. +1 (home). */
+  territory: number[];
+}
+
 export interface MatchMeta {
   match_id: number;
   teams: [TeamMeta, TeamMeta];
   score: string;
+  stage: string;
+  date: string;
   duration: number;
   periods: PeriodMeta[];
   goals: GoalMeta[];
+  profile: MatchProfile;
   particle_count: { hq: number; lq: number };
+  /** World-unit tower height for this match (computed client-side, PLAN §9). */
+  towerHeight: number;
+}
+
+/** One entry of data/matches.json (gallery index). */
+export interface MatchIndexEntry {
+  match_id: number;
+  teams: [TeamMeta, TeamMeta];
+  score: string;
+  stage: string;
+  date: string;
+  duration: number;
+  goal_count: number;
+}
+
+/** Match-length-proportional tower height, clamped to §2's envelope. */
+export function towerHeightFor(duration: number): number {
+  const raw = (duration / REFERENCE_MATCH_SECONDS) * TOWER_HEIGHT_90;
+  return Math.min(TOWER_HEIGHT_MAX, Math.max(TOWER_HEIGHT_MIN, raw));
 }
 
 export interface ParticleData {
@@ -83,11 +121,34 @@ export async function loadMeta(url: string): Promise<MatchMeta> {
   if (!resp.ok) {
     throw new Error(`failed to fetch ${url}: HTTP ${resp.status}`);
   }
-  const meta = (await resp.json()) as MatchMeta;
+  const meta = (await resp.json()) as Omit<MatchMeta, 'towerHeight'>;
   if (!Array.isArray(meta.teams) || meta.teams.length !== 2 || !(meta.duration > 0)) {
     throw new Error(`${url}: malformed meta.json`);
   }
-  return meta;
+  const profile = meta.profile;
+  if (
+    !profile ||
+    !(profile.band_seconds > 0) ||
+    !Array.isArray(profile.density) ||
+    !Array.isArray(profile.territory) ||
+    profile.density.length !== profile.territory.length ||
+    profile.density.length === 0
+  ) {
+    throw new Error(`${url}: missing/malformed profile (rebuild with build.py)`);
+  }
+  return { ...meta, towerHeight: towerHeightFor(meta.duration) };
+}
+
+export async function loadMatches(url: string): Promise<MatchIndexEntry[]> {
+  const resp = await fetch(url);
+  if (!resp.ok) {
+    throw new Error(`failed to fetch ${url}: HTTP ${resp.status}`);
+  }
+  const entries = (await resp.json()) as MatchIndexEntry[];
+  if (!Array.isArray(entries) || entries.length === 0) {
+    throw new Error(`${url}: empty match index`);
+  }
+  return entries;
 }
 
 export async function loadParticles(url: string): Promise<ParticleData> {
