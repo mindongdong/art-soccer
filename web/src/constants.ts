@@ -40,6 +40,14 @@ export const PARTICLE_ALPHA = 0.35;
  * when the diving camera passes through the nebula; far views are unaffected. */
 export const PARTICLE_MAX_PX = 9;
 
+/** Same guard for every other sprite layer. Uncapped `300/-z` explodes when
+ * the camera passes a sprite (z -> 0 renders as a screen-covering quad whose
+ * circular discard mask breaks). Caps sit above each layer's intended
+ * close-view size, so normal rendering is unaffected. */
+export const EFFECT_MAX_PX = 16; // shot rays, ring pulses, goal halos
+export const COMET_MAX_PX = 26;
+export const MOMENT_MAX_PX = 44; // tactics-board dots stay big in dives
+
 /** Ball spine: brighter/larger than the nebula (PLAN: 3-4x), but samples
  * overlap along the curve, so per-point size/alpha stay small to avoid
  * white-out — perceived spine brightness comes from the overlap.

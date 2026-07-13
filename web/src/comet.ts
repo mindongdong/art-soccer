@@ -5,6 +5,7 @@ import { toWorld } from './scene';
 import {
   COMET_COLOR,
   COMET_HEAD_SIZE,
+  COMET_MAX_PX,
   COMET_TRAIL_REAL_SECONDS,
   COMET_TRAIL_SAMPLES,
   MOMENT_WINDOW_SECONDS,
@@ -18,7 +19,9 @@ const VERTEX_SHADER = /* glsl */ `
   void main() {
     vAge = aAge;
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = uSize * (1.0 - 0.82 * aAge) * (300.0 / -mvPosition.z);
+    gl_PointSize = min(
+      uSize * (1.0 - 0.82 * aAge) * (300.0 / max(-mvPosition.z, 1.0)),
+      ${COMET_MAX_PX.toFixed(1)});
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
