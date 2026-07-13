@@ -6,6 +6,7 @@ import {
   MOMENT_ALPHA_TAU,
   MOMENT_BALL_COLOR,
   MOMENT_DOT_SIZE,
+  MOMENT_MAX_PX,
   MOMENT_MATCH_MAX_DIST,
   MOMENT_SEGMENT_MAX_GAP,
   MOMENT_SMOOTH_TAU,
@@ -30,7 +31,9 @@ const VERTEX_SHADER = /* glsl */ `
     vColor = aColor;
     vAlpha = aAlpha;
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = uSize * aScale * (300.0 / -mvPosition.z);
+    gl_PointSize = min(
+      uSize * aScale * (300.0 / max(-mvPosition.z, 1.0)),
+      ${MOMENT_MAX_PX.toFixed(1)});
     gl_Position = projectionMatrix * mvPosition;
   }
 `;

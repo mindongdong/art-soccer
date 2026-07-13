@@ -46,7 +46,7 @@ const VERTEX_SHADER = /* glsl */ `
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     gl_PointSize = min(
       uSize * (1.0 + vGlow) * (1.0 + ${HOT_SIZE_BOOST.toFixed(2)} * vHot)
-        * (300.0 / -mvPosition.z),
+        * (300.0 / max(-mvPosition.z, 1.0)),
       ${PARTICLE_MAX_PX.toFixed(1)});
     gl_Position = projectionMatrix * mvPosition;
   }

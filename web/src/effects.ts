@@ -5,6 +5,7 @@ import { lowerBound } from './balltrack';
 import {
   BURST_STRENGTH,
   BURST_TIME_SIGMA,
+  EFFECT_MAX_PX,
   GOAL_HEIGHT,
   HALO_ALPHA,
   HALO_FADE_SECONDS,
@@ -42,7 +43,9 @@ const RAY_VERTEX = /* glsl */ `
     vAlpha = exp(-dt * dt / ${(2 * RAY_TIME_SIGMA * RAY_TIME_SIGMA).toFixed(1)});
     vFrac = frac;
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-    gl_PointSize = uSize * (1.0 - 0.45 * frac) * (300.0 / -mvPosition.z);
+    gl_PointSize = min(
+      uSize * (1.0 - 0.45 * frac) * (300.0 / max(-mvPosition.z, 1.0)),
+      ${EFFECT_MAX_PX.toFixed(1)});
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -78,7 +81,8 @@ const RING_VERTEX = /* glsl */ `
     vec3 pos = vec3(cos(aAngle) * radius, aHeight, sin(aAngle) * radius);
     vAlpha = active * pow(1.0 - p, 1.5);
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-    gl_PointSize = uSize * (300.0 / -mvPosition.z);
+    gl_PointSize = min(
+      uSize * (300.0 / max(-mvPosition.z, 1.0)), ${EFFECT_MAX_PX.toFixed(1)});
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -114,7 +118,8 @@ const HALO_VERTEX = /* glsl */ `
       aHeight,
       sin(aAngle) * ${HALO_RADIUS.toFixed(1)});
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-    gl_PointSize = uSize * (300.0 / -mvPosition.z);
+    gl_PointSize = min(
+      uSize * (300.0 / max(-mvPosition.z, 1.0)), ${EFFECT_MAX_PX.toFixed(1)});
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
